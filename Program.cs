@@ -1,5 +1,6 @@
 using ChatApp;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.SignalR;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -8,11 +9,12 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
-
+builder.Services.AddSignalR();
 builder.Services.AddDbContext<ChatDbContext>(options =>
     options.UseSqlite("Data Source=chatapp.db"));
 
 var app = builder.Build();
+app.MapHub<ChatHub>("/chatHub");
 
 using (var scope = app.Services.CreateScope())
 {
@@ -143,6 +145,40 @@ app.MapPost("/logout", async (UserLogin login, ChatDbContext db) =>
     await db.SaveChangesAsync();
     return Results.Ok($"Déconnexion réussie pour {user.Username}");
 });
+
+app.MapPost("/messages", async (Message message, ChatDbContext db, IHubContext<ChatHub> hub) =>
+{
+    message.Timestamp = DateTime.UtcNow;
+    db.Messages.Add(message);
+
+    db.ActionLogs.Add(new ActionLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = message.SenderId,
+        ActionType = "SendMessage",
+        Description = $"Message envoyé à {message.ReceiverId}",
+        Timestamp = DateTime.UtcNow
+    });
+
+    await db.SaveChangesAsync();
+
+    // Diffusion via SignalR
+    await hub.Clients.All.SendAsync("ReceiveMessage", message);
+
+    return Results.Created($"/messages/{message.Id}", message);
+});
+
+app.MapGet("/messages/received/{userId:guid}", async (Guid userId, ChatDbContext db) =>
+    await db.Messages
+        .Where(m => m.ReceiverId == userId)
+        .OrderByDescending(m => m.Timestamp)
+        .ToListAsync());
+
+app.MapGet("/messages", async (ChatDbContext db) =>
+    await db.Messages
+        .OrderByDescending(m => m.Timestamp)
+        .ToListAsync());
+
 
 
 app.Run();
