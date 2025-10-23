@@ -1,6 +1,7 @@
 using ChatApp;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.SignalR;
+using Microsoft.AspNetCore.Mvc;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -179,6 +180,42 @@ app.MapGet("/messages", async (ChatDbContext db) =>
         .OrderByDescending(m => m.Timestamp)
         .ToListAsync());
 
+app.MapPost("/files", async ([FromBody] FileTransfer file, ChatDbContext db, IHubContext<ChatHub> hub) =>
+{
+    file.UploadedAt = DateTime.UtcNow;
+
+    var message = await db.Messages.FindAsync(file.MessageId);
+    if (message == null)
+        return Results.BadRequest("Message introuvable");
+
+    file.Message = message;
+    db.FileTransfers.Add(file);
+
+    db.ActionLogs.Add(new ActionLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = message.SenderId,
+        ActionType = "SendFile",
+        Description = $"Fichier envoyé : {file.FileName}",
+        Timestamp = DateTime.UtcNow
+    });
+
+    await db.SaveChangesAsync();
+    await hub.Clients.All.SendAsync("ReceiveFile", file);
+
+    return Results.Created($"/files/{file.Id}", file);
+});
+
+app.MapGet("/files", async (ChatDbContext db) =>
+    await db.FileTransfers
+        .OrderByDescending(f => f.UploadedAt)
+        .ToListAsync());
+
+app.MapGet("/files/received/{userId:guid}", async (Guid userId, ChatDbContext db) =>
+    await db.FileTransfers
+        .Where(f => f.Message.ReceiverId == userId)
+        .OrderByDescending(f => f.UploadedAt)
+        .ToListAsync());
 
 
 app.Run();

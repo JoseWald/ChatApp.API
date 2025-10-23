@@ -45,9 +45,24 @@ curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/mes
 #Liste d'un message reçu par un user:
 curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/messages/received/c8097988-7c17-45ab-8bf9-b44a5a0c7d5e
 
-#Transerer de fichier:
+#Transferer de fichier:
+curl -X POST https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/files \
+-H "Content-Type: application/json" \
+-d '{
+  "messageId": "28aec76d-8c18-4b34-a5af-5b44a63b306e",
+  "fileName": "rapport.pdf",
+  "filePath": "https://example.com/rapport.pdf",
+  "fileType": "application/pdf",
+  "fileSize": 204800
+}'
+
+
+
 
 #Fichier recu:
+curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/files
 
 #Fichier recu par un user:
+curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/files/received/c8097988-7c17-45ab-8bf9-b44a5a0c7d5e
+
 
