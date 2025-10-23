@@ -13,7 +13,7 @@ builder.Services.AddDbContext<ChatDbContext>(options =>
     options.UseSqlite("Data Source=chatapp.db"));
 
 var app = builder.Build();
-/*
+
 using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<ChatDbContext>();
@@ -50,16 +50,16 @@ using (var scope = app.Services.CreateScope())
         db.SaveChanges();
     }
 }
-*/
+
 
 // Configure the HTTP request pipeline.
-if (app.Environment.IsDevelopment())
-{
+//if (app.Environment.IsDevelopment())
+//{
     app.UseSwagger();
     app.UseSwaggerUI();
-}
+//}
 
-app.UseHttpsRedirection();
+//app.UseHttpsRedirection();
 
 var summaries = new[]
 {
@@ -78,6 +78,10 @@ app.MapGet("/weatherforecast", () =>
         .ToArray();
     return forecast;
 })
+.WithName("GetWeatherForecast")
+.WithOpenApi();
+
+app.MapGet("/", () => Results.Ok("Bienvenue sur l'API ChatApp 🚀"));
 
 
 app.MapGet("/users", async (ChatDbContext db) =>
@@ -85,8 +89,61 @@ app.MapGet("/users", async (ChatDbContext db) =>
         .OrderBy(u => u.Username)
         .ToListAsync());
 
-.WithName("GetWeatherForecast")
-.WithOpenApi();
+app.MapGet("/users/online", async (ChatDbContext db) =>
+    await db.Users
+        .Where(u => u.IsOnline)
+        .OrderBy(u => u.Username)
+        .ToListAsync());
+
+
+app.MapPost("/login", async (UserLogin login, ChatDbContext db) =>
+{
+    var user = await db.Users
+        .FirstOrDefaultAsync(u => u.Username == login.Username && u.PasswordHash == login.PasswordHash);
+
+    if (user == null)
+        return Results.Unauthorized();
+
+    user.IsOnline = true;
+    user.LastSeen = DateTime.UtcNow;
+
+    db.ActionLogs.Add(new ActionLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = user.Id,
+        ActionType = "Login",
+        Description = $"Utilisateur {user.Username} connecté",
+        Timestamp = DateTime.UtcNow
+    });
+
+    await db.SaveChangesAsync();
+    return Results.Ok(user);
+});
+
+app.MapPost("/logout", async (UserLogin login, ChatDbContext db) =>
+{
+    var user = await db.Users
+        .FirstOrDefaultAsync(u => u.Username == login.Username && u.PasswordHash == login.PasswordHash);
+
+    if (user == null)
+        return Results.Unauthorized();
+
+    user.IsOnline = false;
+    user.LastSeen = DateTime.UtcNow;
+
+    db.ActionLogs.Add(new ActionLog
+    {
+        Id = Guid.NewGuid(),
+        UserId = user.Id,
+        ActionType = "Logout",
+        Description = $"Utilisateur {user.Username} déconnecté",
+        Timestamp = DateTime.UtcNow
+    });
+
+    await db.SaveChangesAsync();
+    return Results.Ok($"Déconnexion réussie pour {user.Username}");
+});
+
 
 app.Run();
 
