@@ -66,3 +66,8 @@ curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/fil
 curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/files/received/c8097988-7c17-45ab-8bf9-b44a5a0c7d5e
 
 
+#Action d'un user :
+curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/logs/fafc2303-efa6-4e83-ae88-983d00e2de01
+
+#Tout les actions:
+curl -X GET https://didactic-palm-tree-9774r5jgg4vj27g7g-5001.app.github.dev/logs

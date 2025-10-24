@@ -118,6 +118,8 @@ app.MapPost("/login", async (UserLogin login, ChatDbContext db) =>
         Description = $"Utilisateur {user.Username} connecté",
         Timestamp = DateTime.UtcNow
     });
+    
+    db.LogAction(user.Id, "Login", $"Utilisateur {user.Username} connecté");
 
     await db.SaveChangesAsync();
     return Results.Ok(user);
@@ -143,6 +145,8 @@ app.MapPost("/logout", async (UserLogin login, ChatDbContext db) =>
         Timestamp = DateTime.UtcNow
     });
 
+    db.LogAction(user.Id, "Logout", $"Utilisateur {user.Username} déconnecté");
+
     await db.SaveChangesAsync();
     return Results.Ok($"Déconnexion réussie pour {user.Username}");
 });
@@ -165,6 +169,7 @@ app.MapPost("/messages", async (Message message, ChatDbContext db, IHubContext<C
 
     // Diffusion via SignalR
     await hub.Clients.All.SendAsync("ReceiveMessage", message);
+    db.LogAction(message.SenderId, "SendMessage", $"Message envoyé à {message.ReceiverId}");
 
     return Results.Created($"/messages/{message.Id}", message);
 });
@@ -202,6 +207,7 @@ app.MapPost("/files", async ([FromBody] FileTransfer file, ChatDbContext db, IHu
 
     await db.SaveChangesAsync();
     await hub.Clients.All.SendAsync("ReceiveFile", file);
+    db.LogAction(message.SenderId, "SendFile", $"Fichier envoyé : {file.FileName}");
 
     return Results.Created($"/files/{file.Id}", file);
 });
@@ -216,6 +222,19 @@ app.MapGet("/files/received/{userId:guid}", async (Guid userId, ChatDbContext db
         .Where(f => f.Message.ReceiverId == userId)
         .OrderByDescending(f => f.UploadedAt)
         .ToListAsync());
+
+app.MapGet("/logs", async (ChatDbContext db) =>
+    await db.ActionLogs
+        .OrderByDescending(log => log.Timestamp)
+        .ToListAsync());
+
+app.MapGet("/logs/{userId:guid}", async (Guid userId, ChatDbContext db) =>
+    await db.ActionLogs
+        .Where(log => log.UserId == userId)
+        .OrderByDescending(log => log.Timestamp)
+        .ToListAsync());
+
+
 
 
 app.Run();
